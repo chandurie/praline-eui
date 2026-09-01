@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Orbiter EUI observing sequences</title>
+<meta name="description" content="Every Solar Orbiter EUI Level 2 observing sequence in the released PRALINE inventory, with a generated six-product polar candidate catalogue and one-click loading into JHelioviewer.">
+<meta name="generator" content="scripts/EUI_WebSitePublish.py">
+<link rel="canonical" href="https://chandurie.github.io/praline-eui/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Solar Orbiter EUI observing sequences">
+<meta property="og:description" content="Every Solar Orbiter EUI Level 2 observing sequence in the released PRALINE inventory, with a generated six-product polar candidate catalogue and one-click loading into JHelioviewer.">
+<meta property="og:url" content="https://chandurie.github.io/praline-eui/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f7f5; --surface: #ffffff; --ink: #16181d; --muted: #5b6068;
+    --line: #dcdcd6; --accent: #7a4b12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --surface: #1c1f25; --ink: #e9eaec; --muted: #9aa0a8;
+      --line: #2c3038; --accent: #d8a25e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      Helvetica, Arial, sans-serif;
+  }
+  .shell { max-width: 62rem; margin: 0 auto; padding: 0 1.5rem; }
+  header { padding: 4rem 0 2rem; }
+  .eyebrow {
+    text-transform: uppercase; letter-spacing: .08em; font-size: .72rem;
+    color: var(--muted); margin: 0 0 .5rem;
+  }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 1rem; }
+  .lede { font-size: 1.05rem; color: var(--muted); max-width: 48rem; }
+  .stats { display: flex; flex-wrap: wrap; gap: 2.5rem; margin: 2rem 0 0; }
+  .stat b { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: .8rem; }
+  .cards {
+    display: grid; gap: 1.25rem; margin: 2.5rem 0 3rem;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 1.5rem; text-decoration: none;
+    color: inherit; display: block;
+  }
+  .card:hover { border-color: var(--accent); }
+  .card h2 { margin: 0 0 .5rem; font-size: 1.15rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .9rem; }
+  section.about {
+    border-top: 1px solid var(--line); padding: 2rem 0 4rem;
+    color: var(--muted); font-size: .88rem;
+  }
+  section.about h2 { color: var(--ink); font-size: 1rem; margin: 1.5rem 0 .5rem; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em;
+  }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header class="shell">
+  <p class="eyebrow">Solar Orbiter &middot; EUI &middot; PRALINE data inventory</p>
+  <h1>EUI observing sequences</h1>
+  <p class="lede">
+    Every Extreme Ultraviolet Imager Level&nbsp;2 observing sequence in the
+    released inventory, with a generated six-product polar candidate
+    catalogue. Browse the catalogue, filter it, and load any sequence
+    straight into your own JHelioviewer.
+  </p>
+  <div class="stats">
+    <div class="stat"><b>3430</b><span>observing sequences</span></div>
+    <div class="stat"><b>706</b><span>polar candidates</span></div>
+    <div class="stat"><b>775093</b><span>L2 frames covered</span></div>
+  </div>
+</header>
+
+<main class="shell">
+  <div class="cards">
+    <a class="card" href="eui_SequenceWeb/index.html">
+      <h2>Sequence browser &rarr;</h2>
+      <p>
+        The frame-level catalogue. Every sequence with its geometry, a
+        rendered first frame, filters, a shared time cursor, and one-click
+        loading into JHelioviewer.
+      </p>
+    </a>
+    <a class="card" href="eui_PolarVantageWeb/index.html">
+      <h2>Polar vantage &rarr;</h2>
+      <p>
+        The mission-scale view. Where Solar Orbiter was when each polar
+        candidate was taken &mdash; orbit deck, vantage plane, coverage
+        ribbon and footprint atlas.
+      </p>
+    </a>
+  </div>
+
+  <section class="about">
+    <h2>Opening sequences in JHelioviewer</h2>
+    <p>
+      With JHelioviewer running, the browser hands a sequence straight to it
+      over SAMP in Firefox, Chrome and Edge; Chrome asks once for local
+      network access. Safari cannot do Web SAMP, and every state is also a
+      plain <code>.jhv</code> file you can download and open directly.
+    </p>
+
+    <h2>Data and attribution</h2>
+    <p>
+      Derived from Solar Orbiter/EUI Level&nbsp;2 data. Solar Orbiter is a
+      mission of international cooperation between ESA and NASA, operated by
+      ESA. The EUI instrument was built by a consortium led by the
+      Centre Spatial de Li&egrave;ge, the Royal Observatory of Belgium
+      (ROB/SIDC), the UK's MSSL, and IAS, with support from their national
+      funding agencies. Imagery on this site is rendered from EUI L2 files;
+      JHelioviewer states resolve against ROB data sources.
+    </p>
+    <p>
+      Sequence identification, grouping and the polar candidate criterion are
+      this inventory's own and are documented in the repository. The
+      catalogue is a research product, not an official mission data release.
+    </p>
+
+    <h2>This build</h2>
+    <p>
+      Generated <code>2026-09-01T12:01:22+00:00</code>. Per-page provenance,
+      input digests and the full download tables are on each browser's own
+      page.
+    </p>
+  </section>
+</main>
+</body>
+</html>
