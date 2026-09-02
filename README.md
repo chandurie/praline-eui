@@ -23,7 +23,7 @@ unprecedented latitudes by the EUI telescopes on Solar Orbiter.
 | `robots.txt`, `sitemap.xml`, `404.html`, `_headers` | Host files |
 
 It covers **3430 observing sequences**, **706 polar candidates**
-and **775093 EUI Level 2 frames**. Built 2026-09-02T16:12:37+00:00.
+and **775093 EUI Level 2 frames**. Built 2026-09-02T16:32:00+00:00.
 
 Every URL in the tree is relative, so it can be served from a domain root or
 from a sub-path without rebuilding.
@@ -53,11 +53,13 @@ downloaded and opened directly.
   catalogue and the tables published with them) —
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Underlying data** — Solar Orbiter/EUI Level 2 products, covered by
-  neither, and by the mission's own terms. Solar Orbiter is a mission of
-  international cooperation between ESA and NASA, operated by ESA. The EUI
-  instrument was built by a consortium led by the Centre Spatial de Liège,
-  the Royal Observatory of Belgium (ROB/SIDC), UCL/MSSL and IAS, with
-  funding from BELSPO/PRODEX, the UK Space Agency, CNES and DLR.
+  neither: see [Data policy, citation &
+  acknowledgements](https://www.sidc.be/EUI/data/latest_release_notes.html) in the EUI release notes.
+  Solar Orbiter is a mission of international cooperation between ESA and
+  NASA, operated by ESA. The EUI instrument was built by a consortium led by
+  the Centre Spatial de Liège, the Royal Observatory of Belgium
+  (ROB/SIDC), UCL/MSSL and IAS, with funding from BELSPO/PRODEX,
+  the UK Space Agency, CNES and DLR.
 - **`samp.js`** — CC0, Mark Taylor; see each bundle's
   `assets/LICENSE-samp.txt`.
 
