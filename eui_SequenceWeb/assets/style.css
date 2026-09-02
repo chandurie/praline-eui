@@ -2104,6 +2104,19 @@ main {
   border-radius: 2px;
 }
 
+/* The mark on a card is the product mark, so it takes the same two shapes as
+   the one in the chips, the table, the dock and the tooltip: a circle for a
+   normal-disk product, a square for an occulter. The bare .badge__key above
+   keeps its square for the three retired browsers, whose badge states a pole
+   rather than a product. */
+.badge__key--circle {
+  border-radius: 999px;
+}
+
+.badge__key--square {
+  border-radius: 2px;
+}
+
 .badge--north .badge__key {
   background: var(--series-north);
 }

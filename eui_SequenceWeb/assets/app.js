@@ -2973,8 +2973,14 @@
     });
 
     var badge = media.querySelector(".badge");
-    badge.querySelector(".badge__key").style.background =
-      productColour(product);
+    /* Built by the same call as the chips, the table, the dock and the
+       tooltip. The card used to colour the template's span and leave its
+       shape alone, so every product wore a square and the shape channel said
+       nothing here. */
+    badge.replaceChild(
+      productKey(product, "badge__key"),
+      badge.querySelector(".badge__key")
+    );
     badge.querySelector(".badge__text").textContent = product.label;
     if (product.scope === "occulter") {
       badge.classList.add("badge--occulter");
@@ -3102,6 +3108,16 @@
     return item.polar ? browsers.vantage || "" : "";
   }
 
+  /* The polar note earns its place only where the classification could
+     actually mislead. That the criterion is observing geometry rather than a
+     quality score is already said once, in the help panel under Polar
+     margin; repeating it on every record is clutter. An empty note is
+     hidden, not left as a blank paragraph. */
+  function setPolarNote(text) {
+    el.detailPolarNote.textContent = text;
+    el.detailPolarNote.hidden = !text;
+  }
+
   function fillDetail(item) {
     var product = productOf(item);
     /* The readings are the one part of the record that scrolls, so they are
@@ -3175,7 +3191,7 @@
             " arcsec at 1 AU"],
           ["Classifier", item.polarClassifier]
         ];
-        el.detailPolarNote.textContent = "";
+        setPolarNote("");
       } else {
         polarEntries = [
           ["Direction", item.polarDirection],
@@ -3202,17 +3218,16 @@
           ["Classifier", item.polarClassifier],
           ["Scope", item.polarScope]
         ];
-        el.detailPolarNote.textContent = product.scope === "occulter"
+        setPolarNote(product.scope === "occulter"
           ? "Spacecraft latitude is observing geometry. For an occulter " +
             "product it does not establish on-disk polar coverage; the disk " +
             "is blocked and the observation targets the extended corona."
-          : "Spacecraft latitude is observing geometry, not a direct image " +
-            "footprint or science-quality test.";
+          : "");
       }
       keyValue(el.detailPolar, polarEntries);
     } else {
       el.detailPolar.textContent = "";
-      el.detailPolarNote.textContent = "";
+      setPolarNote("");
     }
 
     keyValue(document.getElementById("detail-instrument"), [
@@ -3226,7 +3241,9 @@
         : ""],
       ["Binning", item.nbin1 === undefined ? "" : String(item.nbin1)],
       ["Gain", item.gaincomb],
-      ["Recorder", item.recstate],
+      // RECSTATE. The header's own comment is "recoding on or off": it is
+      // the on-board intensity recoding, not a recorder.
+      ["Recoding", item.recstate],
       ["Data range", item.datamin === undefined || item.datamax === undefined
         ? ""
         : formatNumber(item.datamin, 2) + " to " +
