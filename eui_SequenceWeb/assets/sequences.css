@@ -619,3 +619,119 @@
   font-weight: 650;
   margin-bottom: 3px;
 }
+
+/* ---------------------------------------------------------- short exposures */
+
+/* A sparse or empty flare-trigger frame says so on its card, in the corner the
+   product tag leaves free. Neutral like the tag: it states what the frame
+   holds, it does not grade it, so it takes neither callout colour. */
+.card__media .card__flag {
+  left: auto;
+  right: 8px;
+}
+
+/* The placeholder only has something to say when there is no picture. */
+.card__placeholder:empty {
+  display: none;
+}
+
+.card__media--empty img {
+  display: none;
+}
+
+/* The first-frame definitions: one note holding a short definition list.
+   `p.note` sets the note's ink on a paragraph; a note that holds several
+   blocks states it for each of them. */
+.note p,
+.note dt,
+.note dd {
+  color: var(--good-ink);
+}
+
+.note p {
+  margin: 0;
+}
+
+.definitions {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 8px 0;
+}
+
+.definitions dt {
+  font-weight: 650;
+}
+
+.definitions dd {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .definitions {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .definitions dd {
+    margin-bottom: 6px;
+  }
+}
+
+/* What a record ran alongside, stated with the actions that use it. */
+.detail__alongside {
+  margin: 10px 0 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.detail__alongside-label {
+  color: var(--text-muted);
+}
+
+/* This page computes the chip's whole position itself: beside the pointer,
+   and against the card that would otherwise clip it. The shared transform
+   would double that, so it is dropped here. The three retired browsers keep
+   the shared rule: they place their chips the old way. */
+.tooltip,
+.tooltip[data-flip="below"] {
+  transform: none;
+}
+
+/* The help panel's two diagrams. They are page copy rather than data, but
+   the marks in them stand for products, so their colours are painted from
+   PRODUCT_ENCODING by `paintHelpDiagrams` and follow a theme switch like
+   every other mark. Everything that is not a product is `currentColor`, so
+   the ink follows the panel. */
+.help-figure {
+  margin: 0 0 18px;
+}
+
+.help-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--text-muted);
+}
+
+.help-figure figcaption {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* The help panel's own disclosures. The shared rule dresses a section
+   heading; here the summary is one step down, inside a section that already
+   has its h2, because a reader browsing wants the four first-frame classes
+   standing open and the grouping rule only when they ask. */
+.help-detail > summary h3 {
+  margin: 0;
+}
+
+.help-detail > *:not(summary) {
+  margin-top: 12px;
+}

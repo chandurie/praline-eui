@@ -17,6 +17,12 @@
   var dataNode = document.querySelector('script[type="application/json"]');
   var payload = dataNode ? JSON.parse(dataNode.textContent) : {};
   var sequences = payload.sequences || [];
+  /* HRI EUV short observations are a seventh track. Their rows ride in the
+   * same list under their own product key, so every lane, chip and explorer
+   * series treats them as it treats a product. Most are flare-trigger
+   * frames, so their First frame filter opens on complete images. */
+  var SHORT_PRODUCT = "hrieuv-shorts";
+  var SHORT_DEFAULT_FRAMES = "complete";
   var polarAvailable = Boolean(payload.polar && payload.polar.available);
   var products = payload.products || [];
   var productById = {};
@@ -69,6 +75,7 @@
     obsMode: "all",
     dataname: "all",
     pole: "all",
+    frames: SHORT_DEFAULT_FRAMES,
     sort: "start-desc",
     view: "cards",
     page: 0,
@@ -91,6 +98,9 @@
     count: document.getElementById("result-count"),
     search: document.getElementById("search"),
     polarPopulation: document.getElementById("population-polar"),
+    frames: document.getElementById("frames"),
+    framesField: document.getElementById("frames-field"),
+    framesReveal: document.getElementById("frames-reveal"),
     productFilter: document.getElementById("product-filter"),
     explorerProducts: document.getElementById("explorer-products"),
     ribbonProducts: document.getElementById("ribbon-products"),
@@ -133,6 +143,9 @@
     detailPolar: document.getElementById("detail-polar"),
     detailPolarNote: document.getElementById("detail-polar-note"),
     detailPolarJhv: document.getElementById("detail-polar-jhv"),
+    detailPairJhv: document.getElementById("detail-pair-jhv"),
+    detailAlongside: document.getElementById("detail-alongside"),
+    detailPairDownload: document.getElementById("detail-pair-download"),
     detailPolarDownload: document.getElementById("detail-polar-download"),
     detailContext: document.getElementById("detail-context"),
     detailReadings: document.querySelector(".detail__readings"),
@@ -150,6 +163,7 @@
     dockStats: document.getElementById("dock-stats"),
     dockJhv: document.getElementById("dock-jhv"),
     dockPolarJhv: document.getElementById("dock-polar-jhv"),
+    dockPairJhv: document.getElementById("dock-pair-jhv"),
     dockRecord: document.getElementById("dock-record"),
     dockBrowser: document.getElementById("dock-browser"),
     dockCopy: document.getElementById("dock-copy"),
@@ -206,6 +220,11 @@
     if (seconds === null || seconds === undefined || isNaN(seconds)) {
       return "-";
     }
+    /* A single-frame short observation lasts only its exposure, which whole
+       seconds would round to nothing. */
+    if (seconds < 1) {
+      return formatNumber(seconds, 2) + " s";
+    }
     var total = Math.round(seconds);
     if (total < 60) {
       return total + " s";
@@ -213,9 +232,10 @@
     if (total < 3600) {
       return Math.floor(total / 60) + " min " + pad(total % 60) + " s";
     }
-    var hours = Math.floor(total / 3600);
-    var minutes = Math.round((total - hours * 3600) / 60);
-    return hours + " h " + pad(minutes) + " min";
+    /* Round to the minute before splitting off the hours, or 3 h 59.9 min
+       reads as "3 h 60 min". */
+    var minutes = Math.round(total / 60);
+    return Math.floor(minutes / 60) + " h " + pad(minutes % 60) + " min";
   }
 
   function formatNumber(value, digits) {
@@ -242,6 +262,77 @@
     return stamp === null ? null : new Date(stamp).getUTCFullYear();
   }
 
+  function isShort(item) {
+    return item.product === SHORT_PRODUCT;
+  }
+
+  /* One vocabulary for what a short observation's first frame holds, the
+   * same words in the filter, the card flag, the record, the tooltip and
+   * the help panel's definitions. */
+  var IMAGERY_LABELS = {
+    complete: "Complete image",
+    sparse: "Sparse flare trigger",
+    empty: "Empty flare trigger",
+    unknown: "Not measured"
+  };
+
+  function imageryLabel(item) {
+    return IMAGERY_LABELS[item.imagery] || IMAGERY_LABELS.unknown;
+  }
+
+  /* What a reader cannot tell from the picture: that it is a flare-trigger
+   * frame, or that there is no picture because the frame is empty. */
+  function imageryNote(item) {
+    if (!isShort(item)) {
+      return "";
+    }
+    if (item.imagery === "empty") {
+      return "First frame empty: the flare trigger recorded nothing.";
+    }
+    if (item.imagery === "sparse") {
+      /* A count, not a percentage: a trigger frame can carry a handful of
+         pixels out of four million, which any rounded share reads as 0. */
+      var total = (item.naxis1 || 0) * (item.naxis2 || 0);
+      var sent = total
+        ? " (" + formatCount(Math.round(item.finiteFraction * total)) +
+          " of " + formatCount(total) + " pixels)"
+        : "";
+      return "Sparse flare trigger: only the brightest pixels were sent to " +
+        "the ground" + sent + "; the rest of the frame is empty.";
+    }
+    return "";
+  }
+
+  /* A short observation's spacing is often uneven by design - four frames
+   * two seconds apart, then a pause for the normal image - so the typical
+   * value comes with its range. */
+  function cadenceText(item) {
+    var text = formatNumber(item.cadenceS, 1) + " s";
+    if (typeof item.cadenceMinS === "number" &&
+        typeof item.cadenceMaxS === "number" &&
+        item.cadenceMaxS > item.cadenceMinS) {
+      text += " (irregular, " + formatNumber(item.cadenceMinS, 0) + "\u2013" +
+        formatNumber(item.cadenceMaxS, 0) + " s)";
+    }
+    return text;
+  }
+
+  /* Links to other records by identifier. They go through the hash, so a
+   * link across populations lands exactly as a deep link would. */
+  function sequenceLinks(ids) {
+    var span = document.createElement("span");
+    ids.forEach(function (id, index) {
+      if (index) {
+        span.appendChild(document.createTextNode(", "));
+      }
+      var link = document.createElement("a");
+      link.href = "#" + id;
+      link.textContent = id;
+      span.appendChild(link);
+    });
+    return span;
+  }
+
   function productOf(item) {
     return productById[item.product] || {
       key: item.product,
@@ -264,9 +355,28 @@
     return currentTheme === "light" ? colour.light : colour.dark;
   }
 
+  /* The help panel's diagrams name products in colour, so they read from
+   * the one encoding table rather than restating a hex, and are repainted
+   * on a theme switch like every other mark. A diagram for a product this
+   * build does not carry is simply left as authored. */
+  function paintHelpDiagrams() {
+    var nodes = document.querySelectorAll("[data-diagram-product]");
+    Array.prototype.forEach.call(nodes, function (node) {
+      var product = productById[node.getAttribute("data-diagram-product")];
+      if (!product) {
+        return;
+      }
+      node.setAttribute(
+        node.hasAttribute("data-diagram-stroke") ? "stroke" : "fill",
+        productColour(product)
+      );
+    });
+  }
+
   function applyTheme(theme) {
     currentTheme = theme;
     document.documentElement.setAttribute("data-theme", theme);
+    paintHelpDiagrams();
     var isDark = theme === "dark";
     el.themeToggle.setAttribute("aria-pressed", isDark ? "true" : "false");
     el.themeToggleText.textContent = isDark ? "Light mode" : "Dark mode";
@@ -749,6 +859,27 @@
     }
     downloadUrl(url);
     toast(noHubReason(stateLabel), "warn");
+  }
+
+  /* A normal sequence and the short observations taken alongside it, in
+   * one state and two panels. The label names what is added, so it reads
+   * the same from either side. */
+  function pairLabel(item) {
+    return isShort(item)
+      ? "Open with normal exposures"
+      : "Open with short exposures";
+  }
+
+  function openPairInJHelioviewer(item) {
+    if (item && item.pairState) {
+      openStateInJHelioviewer(
+        item,
+        item.pairState,
+        item.id + (isShort(item)
+          ? " with normal exposures"
+          : " with short exposures")
+      );
+    }
   }
 
   function openInJHelioviewer(item) {
@@ -1938,14 +2069,16 @@
     id.textContent = item.id;
     node.appendChild(id);
 
-    tooltipLine(node, formatDateTime(item.start) + " UTC");
-    tooltipLine(
-      node,
-      (item.frames === undefined ? "-" : formatCount(item.frames)) +
-        " frames · " + formatDuration(item.durationS)
-    );
+    /* Three lines and at most one more, the way Polar Vantage's tips read:
+       the reading, the product, the identifier - whose token is the start
+       time, so no separate date line is needed - and whatever single fact
+       the view wants under them. A line a product cannot carry comes
+       through empty and simply drops out. Everything else about a sequence
+       is a click away in the dock and the record. */
     (extraLines || []).forEach(function (text) {
-      tooltipLine(node, text);
+      if (text) {
+        tooltipLine(node, text);
+      }
     });
   }
 
@@ -1974,23 +2107,71 @@
    * otherwise have half its chip cut off by the panel edge, and one near the
    * top of a panel would have its chip clipped, so that one flips below.
    */
+  /* The box that decides whether the chip can be seen, which is not always
+   * the same element: the figure card clips (`overflow: hidden`), and with
+   * the figure full screen the chart wrapper scrolls (`overflow: auto`) and
+   * clips tighter still. Measuring against the card alone is what left a
+   * full-screen chip showing only its last line, and measuring against the
+   * window is what sliced its headline before that. Take every clipping
+   * ancestor up to the card and keep the chip inside all of them.
+   */
+  function clipBounds(node) {
+    var top = -Infinity;
+    var bottom = Infinity;
+    var el = node.parentNode;
+    while (el && el.nodeType === 1) {
+      if (window.getComputedStyle(el).overflow !== "visible") {
+        var box = el.getBoundingClientRect();
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+      }
+      if (el.classList.contains("card-block")) {
+        break;
+      }
+      el = el.parentNode;
+    }
+    return { top: top, bottom: bottom };
+  }
+
+  /*
+   * The chip is placed inside the boxes that clip it, so it is drawn whole
+   * or not where it would be cut. Polar Vantage's canvas tip already works
+   * this way, so both browsers behave alike.
+   *
+   * `x`/`y` are the mark, in wrapper coordinates; the clip bounds are in
+   * viewport coordinates, so the wrapper's own offset converts between them.
+   */
   function placeTooltip(node, wrapBox, x, y) {
-    var half = node.offsetWidth / 2;
+    var clip = clipBounds(node);
+    var width = node.offsetWidth;
+    var height = node.offsetHeight;
     var edge = 6;
-    var left = Math.min(
-      Math.max(x, half + edge),
-      Math.max(half + edge, wrapBox.width - half - edge)
-    );
-    /* Flip below only when the chip would leave the top of the window. The
-     * wrapper does not clip, so a chip that reaches above the first panel is
-     * fine - flipping on the wrapper's own top edge would push it down over
-     * the very sequences the reader is looking at. */
-    node.setAttribute(
-      "data-flip",
-      wrapBox.top + y - node.offsetHeight - 12 < 0 ? "below" : "above"
-    );
+    var gap = 14;
+    /* Beside the pointer, never centred on the mark. The ribbon's lanes are
+       thin, so a chip sitting over the bar buries the lanes under it; put it
+       to one side, and flip to the other when the figure's edge is near.
+       Polar Vantage's canvas tip has always done this. */
+    var left = x + gap;
+    if (left + width > wrapBox.width - edge) {
+      left = x - gap - width;
+    }
+    left = Math.max(edge, Math.min(left, wrapBox.width - width - edge));
+
+    /* Both limits in wrapper coordinates: how far up and down the chip may
+       reach before something cuts it off. */
+    var ceiling = clip.top - wrapBox.top + edge;
+    var floor = clip.bottom - wrapBox.top - edge - height;
+    var above = y - gap - height;
+    var below = y + gap + 2;
+    var flip = above < ceiling && below <= floor;
+    var top = flip ? below : above;
+
+    /* A chip taller than the box that clips it cannot fit either way;
+       sitting at the top edge shows its headline, which is the part that
+       identifies it. */
+    node.setAttribute("data-flip", flip ? "below" : "above");
     node.style.left = left + "px";
-    node.style.top = y + "px";
+    node.style.top = Math.max(ceiling, Math.min(top, floor)) + "px";
     node.setAttribute("data-visible", "true");
   }
 
@@ -2108,6 +2289,9 @@
    * means the companion stage has not run, the second that it ran and found
    * nothing. This page must never report an absence nobody established. */
   function shortSummary(item) {
+    if (isShort(item)) {
+      return "First frame: " + imageryLabel(item);
+    }
     var status = item.shortStatus || "unknown";
     if (status === "concurrent") {
       return "Short exposures: " + formatCount(item.shortFrames || 0) +
@@ -2455,6 +2639,17 @@
     return best;
   }
 
+  /* Where the spacecraft was, in the words Polar Vantage uses for it.
+     Dropped rather than dashed out when the geometry file has no sample for
+     a sequence, because a chip is not the place to report a gap. */
+  function ribbonGeometry(item) {
+    if (!isFinite(item.hgltDeg) || !isFinite(item.distanceAu)) {
+      return "";
+    }
+    return "B0 " + formatSignedNumber(item.hgltDeg, 1) + "° · " +
+      formatNumber(item.distanceAu, 2) + " AU";
+  }
+
   function showRibbonTooltip(entry) {
     var wrap = el.ribbonTooltip.parentNode;
     var wrapBox = wrap.getBoundingClientRect();
@@ -2462,11 +2657,17 @@
     var scaleX = svgBox.width / ribbon.width;
     var scaleY = svgBox.height / ribbon.height;
 
+    /* The ribbon plots time, so the span is the reading, and the geometry
+       line is the one Polar Vantage's ribbon tip ends with - a reader moving
+       between the two pages meets the same four lines in the same order. */
     renderTooltipBody(
       el.ribbonTooltip,
       entry.item,
-      formatDuration(entry.item.durationS),
-      [shortSummary(entry.item)]
+      (entry.item.frames === undefined
+        ? "-"
+        : formatCount(entry.item.frames)) +
+        " frames · " + formatDuration(entry.item.durationS),
+      [ribbonGeometry(entry.item)]
     );
 
     placeTooltip(
@@ -2837,6 +3038,11 @@
   function applyFilters(keepPage) {
     var needle = state.search.trim().toLowerCase();
     var everyProduct = !anyProductSelected();
+    /* Short mode opens on complete images, a filter the reader did not
+       choose. So it is applied last, and whatever it alone hides is counted:
+       a search for a sparse observation must say it is hidden, not that
+       nothing matches. */
+    var hiddenByFrames = 0;
     var visible = sequences.filter(function (item) {
       var product = productOf(item);
       if (state.population === "polar" && !item.polar) {
@@ -2859,10 +3065,19 @@
       if (state.pole !== "all" && item.polarDirection !== state.pole) {
         return false;
       }
-      return matchesSearch(item, needle);
+      if (!matchesSearch(item, needle)) {
+        return false;
+      }
+      if (isShort(item) && state.frames !== "all" &&
+          item.imagery !== state.frames) {
+        hiddenByFrames += 1;
+        return false;
+      }
+      return true;
     });
     visible.sort(comparators[state.sort] || comparators["start-desc"]);
     state.visible = visible;
+    state.hiddenByFrames = hiddenByFrames;
     if (!keepPage) {
       state.page = 0;
     }
@@ -2967,6 +3182,14 @@
       media.classList.add("card__media--empty");
       image.removeAttribute("src");
       image.alt = "";
+      media.querySelector(".card__placeholder").textContent =
+        imageryNote(item);
+    }
+    var flag = media.querySelector(".card__flag");
+    if (isShort(item) &&
+        (item.imagery === "sparse" || item.imagery === "empty")) {
+      flag.hidden = false;
+      flag.textContent = imageryLabel(item);
     }
     media.addEventListener("click", function () {
       openDetail(item.id);
@@ -3059,6 +3282,16 @@
         (total === sequences.length
           ? ""
           : " (of " + formatCount(sequences.length) + ")");
+    /* The First frame default is a filter the reader did not choose. What it
+       alone hides is offered back where it would otherwise mislead: a
+       search that finds nothing, or finds less than is there. */
+    if (el.framesReveal) {
+      var hidden = state.hiddenByFrames || 0;
+      el.framesReveal.hidden = !hidden ||
+        (!state.search.trim() && total !== 0);
+      el.framesReveal.textContent = "Show " + formatCount(hidden) +
+        " more with any first frame";
+    }
     if (el.populationProvenance) {
       el.populationProvenance.textContent = state.population === "polar"
         ? "polar candidates — generated catalogue; no reclassification"
@@ -3097,7 +3330,11 @@
       var term = document.createElement("dt");
       term.textContent = entry[0];
       var value = document.createElement("dd");
-      value.textContent = String(entry[1]);
+      if (entry[1] instanceof Node) {
+        value.appendChild(entry[1]);
+      } else {
+        value.textContent = String(entry[1]);
+      }
       wrap.appendChild(term);
       wrap.appendChild(value);
       list.appendChild(wrap);
@@ -3138,16 +3375,17 @@
       figure.classList.remove("detail__figure--empty");
       /* A picture of the Sun needs no caption saying it is a picture of the
          Sun. What the frame is, and whether one exists at all, is in the
-         record's own Provenance section. The caption is kept for the one
-         case a reader cannot work out by looking: an empty frame. */
-      el.detailCaption.textContent = "";
-      el.detailCaption.hidden = true;
+         record's own Provenance section. The caption is kept for what a
+         reader cannot work out by looking: an empty frame, and a short
+         observation's flare-trigger frame, which looks like a dark Sun. */
+      el.detailCaption.textContent = imageryNote(item);
+      el.detailCaption.hidden = !el.detailCaption.textContent;
     } else {
       el.detailImage.removeAttribute("src");
       el.detailImage.alt = "";
       figure.classList.add("detail__figure--empty");
       el.detailCaption.hidden = false;
-      el.detailCaption.textContent =
+      el.detailCaption.textContent = imageryNote(item) ||
         "No preview has been rendered for this sequence. Previews are " +
         "produced by a separate stage from locally cached L2 frames.";
     }
@@ -3157,7 +3395,7 @@
       ["End (UTC)", formatDateTime(item.end)],
       ["Duration", formatDuration(item.durationS)],
       ["Frames", item.frames === undefined ? "-" : formatCount(item.frames)],
-      ["Cadence", formatNumber(item.cadenceS, 1) + " s"],
+      ["Cadence", cadenceText(item)],
       ["Exposure", formatNumber(item.xposureS, 3) + " s"]
     ]);
 
@@ -3250,20 +3488,49 @@
           formatNumber(item.datamax, 2)]
     ]);
 
+    /* The two populations point at each other: a released sequence names
+       the short observations taken alongside it, and a short observation
+       names the sequences it overlaps. Both links come from the catalogue's
+       own crosswalk. */
+    /* What ran at the same time is stated with the buttons that use it, not
+       at the foot of the provenance: a reader meets the relationship where
+       "Open with short / normal exposures" is, rather than having to know
+       already that it exists. */
+    var partners = isShort(item) ? item.alongside : item.shortObservations;
+    el.detailAlongside.textContent = "";
+    el.detailAlongside.hidden = !partners;
+    if (partners) {
+      var label = document.createElement("span");
+      label.className = "detail__alongside-label";
+      label.textContent = isShort(item)
+        ? "Taken alongside"
+        : "Short exposures alongside";
+      el.detailAlongside.appendChild(label);
+      el.detailAlongside.appendChild(sequenceLinks(partners));
+    }
+
+    var shortRows = isShort(item)
+      ? [
+        ["First frame", imageryLabel(item)],
+        ["Compression", item.compress]
+      ]
+      : [
+        ["Short exposures", shortSummary(item).replace(
+          /^Short exposures: /, ""
+        )]
+      ];
     keyValue(document.getElementById("detail-provenance"), [
       ["Source table", product.csv],
       ["Source row", item.sourceRow === undefined
         ? ""
-        : String(item.sourceRow)],
-      ["Short exposures", shortSummary(item).replace(
-        /^Short exposures: /, ""
-      )],
+        : String(item.sourceRow)]
+    ].concat(shortRows, [
       ["JHelioviewer state", item.stateStatus === "available"
         ? "available" + (item.layerName ? " (" + item.layerName + ")" : "")
         : item.stateStatus || "unverified"],
       ["Interval mode", item.requestMode],
       ["Preview", item.previewStatus || "missing"]
-    ]);
+    ]));
 
     var jhvButton = document.getElementById("detail-jhv");
     var download = document.getElementById("detail-download");
@@ -3279,6 +3546,15 @@
       jhvButton.title = unsupportedReason(item);
       download.hidden = true;
       download.removeAttribute("href");
+    }
+
+    el.detailPairJhv.hidden = !item.pairState;
+    el.detailPairJhv.textContent = pairLabel(item);
+    el.detailPairDownload.hidden = !item.pairState;
+    if (item.pairState) {
+      el.detailPairDownload.href = item.pairState;
+    } else {
+      el.detailPairDownload.removeAttribute("href");
     }
 
     el.detailPolarJhv.hidden = !item.polarState;
@@ -3405,9 +3681,12 @@
       ["B0", formatSignedNumber(item.hgltDeg, 2) + "\u00b0"],
       ["Duration", formatDuration(item.durationS)],
       ["Frames", item.frames === undefined ? "-" : formatCount(item.frames)],
-      ["Cadence", formatNumber(item.cadenceS, 1) + " s"],
+      ["Cadence", cadenceText(item)],
       ["Exposure", formatNumber(item.xposureS, 2) + " s"]
     ];
+    if (isShort(item)) {
+      rows.push(["First frame", imageryLabel(item)]);
+    }
     if (item.polar && item.polarMargin !== undefined) {
       rows.push([
         "Polar margin",
@@ -3459,6 +3738,8 @@
       el.dockJhv.textContent = "No state available";
       el.dockJhv.title = unsupportedReason(item);
     }
+    el.dockPairJhv.hidden = !item.pairState;
+    el.dockPairJhv.textContent = pairLabel(item);
     el.dockPolarJhv.hidden = !item.polarState;
 
     /* The same reciprocal link the record offers, on the same terms: only a
@@ -3831,6 +4112,12 @@
     el.obsMode.value = state.obsMode;
     el.dataname.value = state.dataname;
     el.sort.value = state.sort;
+    if (el.frames) {
+      el.frames.value = state.frames;
+      /* Only the short track has a first frame to filter on. */
+      el.framesField.hidden = state.population !== "all" ||
+        !state.products[SHORT_PRODUCT];
+    }
     setSegmented("population", state.population);
     var everyProduct = products.every(function (product) {
       return state.products[product.key];
@@ -3895,26 +4182,34 @@
     applyFilters();
   }
 
+  /* The one route between All and Polar, for the buttons, Reset and a deep
+   * link alike, so the query string and the controls always agree. */
+  function setPopulation(population) {
+    state.population = population;
+    if (window.history && window.history.replaceState) {
+      var query = population === "polar" ? "?population=polar" : "";
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + query + window.location.hash
+      );
+    }
+    syncFilterControls();
+  }
+
   function resetFilters() {
     state.search = "";
-    state.population = "all";
     state.year = "all";
     state.obsMode = "all";
     state.dataname = "all";
     state.pole = "all";
+    state.frames = "all";
     state.sort = "start-desc";
     state.page = 0;
     products.forEach(function (product) {
       state.products[product.key] = true;
     });
-    if (window.history && window.history.replaceState) {
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.hash
-      );
-    }
-    syncFilterControls();
+    setPopulation("all");
     applyFilters();
   }
 
@@ -3937,16 +4232,7 @@
         if (population === "polar" && !polarAvailable) {
           return;
         }
-        state.population = population;
-        setSegmented("population", state.population);
-        if (window.history && window.history.replaceState) {
-          var query = state.population === "polar" ? "?population=polar" : "";
-          window.history.replaceState(
-            null,
-            "",
-            window.location.pathname + query + window.location.hash
-          );
-        }
+        setPopulation(population);
         applyFilters();
       });
     });
@@ -3964,8 +4250,12 @@
       [el.pole, "pole"],
       [el.obsMode, "obsMode"],
       [el.dataname, "dataname"],
+      [el.frames, "frames"],
       [el.sort, "sort"]
     ].forEach(function (pair) {
+      if (!pair[0]) {
+        return;
+      }
       pair[0].addEventListener("change", function (event) {
         state[pair[1]] = event.target.value;
         applyFilters();
@@ -3974,6 +4264,13 @@
 
     if (el.productReset) {
       el.productReset.addEventListener("click", showAllProducts);
+    }
+    if (el.framesReveal) {
+      el.framesReveal.addEventListener("click", function () {
+        state.frames = "all";
+        syncFilterControls();
+        applyFilters(true);
+      });
     }
     el.reset.addEventListener("click", resetFilters);
     el.pageFirst.addEventListener("click", function () {
@@ -4021,6 +4318,9 @@
           openInJHelioviewer(item);
         }
       });
+    el.detailPairJhv.addEventListener("click", function () {
+      openPairInJHelioviewer(byId[state.activeId]);
+    });
     el.detailPolarJhv.addEventListener("click", function () {
       var item = byId[state.activeId];
       if (item && item.polarState) {
@@ -4051,6 +4351,9 @@
       if (item) {
         openInJHelioviewer(item);
       }
+    });
+    el.dockPairJhv.addEventListener("click", function () {
+      openPairInJHelioviewer(byId[state.selectedId]);
     });
     el.dockPolarJhv.addEventListener("click", function () {
       var item = byId[state.selectedId];
@@ -4186,6 +4489,13 @@
     var hash = window.location.hash.replace(/^#/, "");
     var item = byId[hash] || byLegacyId[hash];
     if (hash && item) {
+      /* A link names one observation; the default view must not hide it. */
+      if (isShort(item) && state.frames !== "all" &&
+          item.imagery !== state.frames) {
+        state.frames = "all";
+        syncFilterControls();
+        applyFilters();
+      }
       if (!byId[hash] && window.history && window.history.replaceState) {
         window.history.replaceState(
           null,
